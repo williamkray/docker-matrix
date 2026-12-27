@@ -1,3 +1,5 @@
+> **This project has moved.** Its home is now <https://git.mssj.me/wreck/docker-matrix>. This GitHub repository is a mirror of that one; please go there for the latest code and releases.
+
 Easy Matrix Server
 ==================
 
