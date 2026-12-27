@@ -13,15 +13,8 @@
     "default_country_code": "US",
     "show_labs_settings": false,
     "features": {
-        "feature_font_scaling": "labs",
-        "feature_pinning": "labs",
-        "feature_custom_status": "labs",
-        "feature_custom_tags": "labs",
-        "feature_state_counters": "labs",
-        "feature_irc_ui": "labs",
         "feature_render_reaction_images": true,
         "feature_video_rooms": true,
-        "feature_group_calls": true,
         "feature_element_call_video_rooms": true
     },
     "default_federate": true,
@@ -38,8 +31,6 @@
     "setting_defaults": {
         "breadcrumbs": true
     },
-    "element_call": {
-        "url": "https://call.element.io"},
     "jitsi": {
         "preferred_domain": "jitsi.riot.im"
     }

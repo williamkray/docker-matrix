@@ -181,8 +181,10 @@ services:
       - TZ=REPLACE_WITH_TIMEZONE
       - COMPRESS_SCHEDULE=REPLACE_WITH_STATE_COMPRESSOR_SCHEDULE
 
-  # matrix-rtc authentication layer, running as a Synapse application service
-  # (registration: ./storage/synapse/data/lk-jwt-registration.yaml)
+  # matrix-rtc authentication layer. lk-jwt-service 0.11+ only runs as a Synapse application service:
+  # the registration file Synapse loads (./storage/synapse/data/lk-jwt-registration.yaml) is also
+  # mounted here, and the service reads its as_token/hs_token from it. it is a single-file bind
+  # mount: after editing or rotating tokens run `docker compose up -d --force-recreate synapse jwt`.
   jwt:
     restart: always
     image: ghcr.io/element-hq/lk-jwt-service:REPLACE_WITH_MATRIX_JWT_VERSION_TAG
@@ -192,18 +194,36 @@ services:
       traefik:
         aliases:
           - jwt
+    volumes:
+      - ./storage/synapse/data/lk-jwt-registration.yaml:/run/secrets/lk-jwt-registration.yaml:ro
+      - ./storage/jwt/secrets:/run/secrets/livekit:ro
     environment:
+      # address to listen on (replaces the removed LIVEKIT_JWT_PORT); the port must match
+      # traefik.http.services.jwt.loadbalancer.server.port below (proxy_url goes through Traefik, no port)
+      - LIVEKIT_JWT_BIND=:8080
+      # your matrix domain (server_name in homeserver.yaml), not the synapse host
       - LIVEKIT_HS_SERVER_NAME=REPLACE_WITH_HOSTNAME
-      - LIVEKIT_AS_TOKEN=REPLACE_WITH_LK_JWT_AS_TOKEN
-      - LIVEKIT_HS_TOKEN=REPLACE_WITH_LK_JWT_HS_TOKEN
-      # only used by the deprecated standalone endpoints that older clients still call
-      - LIVEKIT_FULL_ACCESS_HOMESERVERS=REPLACE_WITH_HOSTNAME
+      - LIVEKIT_AS_REGISTRATION_FILE=/run/secrets/lk-jwt-registration.yaml
       # must equal the transport url Synapse advertises (matrix_rtc in homeserver.yaml)
       - LIVEKIT_URL=wss://REPLACE_WITH_MATRIX_RTC_HOST/livekit/sfu
       - LIVEKIT_KEY=REPLACE_WITH_LIVEKIT_KEY
-      - LIVEKIT_SECRET=REPLACE_WITH_LIVEKIT_SECRET
+      # the secret lives in a file (written by init.sh) instead of in this compose file
+      - LIVEKIT_SECRET_FROM_FILE=/run/secrets/livekit/livekit_secret
       # backstop for livekit's webhooks (storage/livekit/data/config.yaml): re-check participants every N seconds
       - LIVEKIT_SANITY_CHECK_INTERVAL_SECONDS=REPLACE_WITH_MATRIX_RTC_SANITY_CHECK_SECONDS
+
+      ## optional settings (see https://github.com/element-hq/lk-jwt-service/blob/main/docs/configuration.md)
+      # users of OTHER homeservers may only watch and listen on your SFU by default (unset/empty =
+      # nobody can publish). Set a comma-separated list of server names, or "*" for any homeserver,
+      # to let them publish too (e.g. so servers without an SFU can use yours). Read the
+      # remote publishing notes in upstream docs/security.md first.
+      #- LIVEKIT_REMOTE_CAN_PUBLISH_HOMESERVERS=example.org,example.net
+      # reach synapse over the docker network instead of resolving it through .well-known
+      # (default: .well-known discovery, which goes out through traefik)
+      #- LIVEKIT_CS_API_URL_OVERRIDES=REPLACE_WITH_HOSTNAME=http://synapse:8008
+      # keep delegated leave events across lk-jwt-service restarts (default: in memory only, lost on
+      # restart). Needs a redis container; add LIVEKIT_REDIS_PASSWORD if the URL has none.
+      #- LIVEKIT_REDIS_URL=redis://redis:6379
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik"

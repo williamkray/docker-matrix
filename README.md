@@ -15,6 +15,22 @@ Ensure you have created and modified a `host.conf` file to set some basic values
   * Traefik for reverse-proxy and TLS termination
   * Maubot for running your own bots!
 
+### Matrix-RTC requirements
+
+  * Synapse >= 1.167 and lk-jwt-service >= 0.11 (`host.conf.sample` pins Synapse `v1.167.1`, lk-jwt-service `0.11.0`
+    and livekit `v1.14.1`).
+  * lk-jwt-service 0.11 only runs as a Synapse application service. `init.sh` generates the registration file
+    (`storage/synapse/data/lk-jwt-registration.yaml`), loads it in Synapse, and mounts the same file into the `jwt`
+    container (`LIVEKIT_AS_REGISTRATION_FILE`). `LIVEKIT_FULL_ACCESS_HOMESERVERS` no longer exists.
+  * Users of other homeservers can watch and listen on your SFU but cannot publish audio/video unless you set
+    `LIVEKIT_REMOTE_CAN_PUBLISH_HOMESERVERS` (comma-separated server names, or `*`) on the `jwt` service in
+    `docker-compose.yml`. Read upstream's security notes on remote publishing before opening this up.
+  * Other optional `jwt` settings (`LIVEKIT_CS_API_URL_OVERRIDES`, `LIVEKIT_REDIS_URL`) are included, commented out,
+    in `docker-compose.yml`; see the
+    [lk-jwt-service configuration docs](https://github.com/element-hq/lk-jwt-service/blob/main/docs/configuration.md).
+  * The `jwt` container mounts the registration file as a single-file bind mount, so after editing it or rotating
+    its tokens run `docker compose up -d --force-recreate synapse jwt` (a plain restart can keep the old inode).
+
 ## Why should I use this?
 
 There are other projects out there, like the Matrix Docker Ansible Deployment, Element Server Suite, etc that can

@@ -6,8 +6,16 @@ rtc:
   port_range_start: 50100
   port_range_end: 50200
   use_external_ip: true
+# only lk-jwt-service (which holds the api key) may create livekit rooms
+room:
+  auto_create: false
 logging:
   level: info
+# TURN helps callers behind restrictive firewalls (UDP blocked). To use livekit's built-in TURN
+# server, set enabled: true, domain to a DNS name pointing at this host, and provide a TLS
+# cert/key (or external_tls: true when TLS is terminated by a proxy in front of port 5349), and
+# publish tls_port/udp_port in docker-compose.yml. See
+# https://docs.livekit.io/home/self-hosting/deployment/ . Disabled by default.
 turn:
   enabled: false
   domain: localhost

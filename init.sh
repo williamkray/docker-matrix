@@ -95,6 +95,16 @@ docker run --rm -it \
 
 echo "config file generated in ./storage/synapse/data/homeserver.yaml"
 
+## synapse's generated config has none of these top-level keys; appending a second copy of any of
+## them later would make homeserver.yaml invalid (duplicate keys), so stop before writing anything else
+for key in app_service_config_files experimental_features matrix_rtc matrix_authentication_service max_event_delay_duration rc_message rc_delayed_event_mgmt forget_rooms_on_leave forgotten_room_retention_period; do
+  if grep -q "^${key}:" ./storage/synapse/data/homeserver.yaml; then
+    echo "generated homeserver.yaml already has a top-level '${key}:' key; refusing to append a duplicate."
+    echo "delete ./storage and the generated ./docker-compose.yml, then run init.sh again."
+    exit 1
+  fi
+done
+
 echo "generating initial MAS config file"
 mkdir -p storage/mas/data
 docker run --rm \
@@ -188,9 +198,13 @@ echo "generating lk-jwt-service application service registration"
 lk_jwt_as_token=$(tr -dc 'a-zA-Z0-9' < /dev/urandom | head -c 64)
 lk_jwt_hs_token=$(tr -dc 'a-zA-Z0-9' < /dev/urandom | head -c 64)
 cp templates/lk-jwt-registration.yaml.sample ./storage/synapse/data/lk-jwt-registration.yaml
-sed -i "s/REPLACE_WITH_LK_JWT_AS_TOKEN/${lk_jwt_as_token}/g" ./storage/synapse/data/lk-jwt-registration.yaml ./docker-compose.yml
-sed -i "s/REPLACE_WITH_LK_JWT_HS_TOKEN/${lk_jwt_hs_token}/g" ./storage/synapse/data/lk-jwt-registration.yaml ./docker-compose.yml
+## the jwt container mounts this file (LIVEKIT_AS_REGISTRATION_FILE) and reads the tokens from it
+sed -i "s/REPLACE_WITH_LK_JWT_AS_TOKEN/${lk_jwt_as_token}/g" ./storage/synapse/data/lk-jwt-registration.yaml
+sed -i "s/REPLACE_WITH_LK_JWT_HS_TOKEN/${lk_jwt_hs_token}/g" ./storage/synapse/data/lk-jwt-registration.yaml
 sed -i "s/REPLACE_WITH_MATRIX_RTC_HOST/${MATRIX_RTC_HOST}/g" ./storage/synapse/data/lk-jwt-registration.yaml
+## holds the as/hs tokens: owner-only. synapse runs as UID (this file's owner) and the jwt
+## container runs as root, so neither needs group/world access.
+chmod 600 ./storage/synapse/data/lk-jwt-registration.yaml
 
 echo "modifying synapse config for matrix-rtc (element-call) and room cleanup"
 cat << EOF >> ./storage/synapse/data/homeserver.yaml
@@ -219,6 +233,8 @@ matrix_rtc:
     - type: livekit
       url: wss://${MATRIX_RTC_HOST}/livekit/sfu
       livekit_service_url: https://${MATRIX_RTC_HOST}/livekit/jwt
+  # tell clients the stable livekit endpoints (served by lk-jwt-service 0.10+) are available
+  advertise_msc4195_stable: true
 
 # The maximum allowed duration by which sent events can be delayed, as
 # per MSC4140.
@@ -254,7 +270,15 @@ livekit_secret=$(tr -dc 'a-zA-Z0-9' < /dev/urandom | head -c 40)
 
 echo "injecting key/secret into livekit config and docker-compose"
 sed -i "s/REPLACE_WITH_LIVEKIT_KEY/${livekit_key}/g" ./storage/livekit/data/config.yaml ./docker-compose.yml
-sed -i "s/REPLACE_WITH_LIVEKIT_SECRET/${livekit_secret}/g" ./storage/livekit/data/config.yaml ./docker-compose.yml
+sed -i "s/REPLACE_WITH_LIVEKIT_SECRET/${livekit_secret}/g" ./storage/livekit/data/config.yaml
+chmod 600 ./storage/livekit/data/config.yaml
+
+echo "writing livekit secret for lk-jwt-service (LIVEKIT_SECRET_FROM_FILE)"
+## mounted read-only into the jwt container, which runs as root, so owner-only permissions are enough
+mkdir -p ./storage/jwt/secrets
+printf '%s' "${livekit_secret}" > ./storage/jwt/secrets/livekit_secret
+chmod 600 ./storage/jwt/secrets/livekit_secret
+chmod 700 ./storage/jwt ./storage/jwt/secrets
 
 echo "pointing livekit webhooks at lk-jwt-service"
 sed -i "s/REPLACE_WITH_MATRIX_RTC_HOST/${MATRIX_RTC_HOST}/g" ./storage/livekit/data/config.yaml

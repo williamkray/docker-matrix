@@ -1,7 +1,8 @@
 # lk-jwt-service as a Synapse application service (MSC4502 room-membership lookups + MSC4512
 # proxying). Synapse forwards /_matrix/{client,federation}/<ver>/rtc/livekit/* to proxy_url + the
-# same path; Traefik strips /livekit/jwt before it reaches the jwt container. Running lk-jwt-service
-# without an application service is deprecated upstream.
+# same path; Traefik strips /livekit/jwt before it reaches the jwt container. lk-jwt-service 0.11+
+# only runs as an application service. The jwt container reads as_token/hs_token from this same
+# file (LIVEKIT_AS_REGISTRATION_FILE), so the tokens live in one place.
 id: lk-jwt-service
 url: null
 as_token: REPLACE_WITH_LK_JWT_AS_TOKEN

@@ -1,10 +1,12 @@
 ## container versions
-SYNAPSE_VERSION_TAG=latest
+## pinned versions: upgrade them on purpose. Synapse >= 1.167 and lk-jwt-service >= 0.11 are required for matrix-rtc.
+## (ghcr.io tags: synapse has a leading v, lk-jwt-service does not; livekit/livekit-server on Docker Hub has a leading v)
+SYNAPSE_VERSION_TAG=v1.167.1
 MAS_VERSION_TAG=latest
 ELEMENT_VERSION_TAG=latest
 POSTGRES_VERSION_TAG=18 ## the backup container uses the same version (<tag>-alpine)
-MATRIX_JWT_VERSION_TAG=latest
-LIVEKIT_VERSION_TAG=latest
+MATRIX_JWT_VERSION_TAG=0.11.0
+LIVEKIT_VERSION_TAG=v1.14.1
 ## matrix-org/rust-synapse-compress-state image; its tags are git commits of that repo (or latest)
 COMPRESSOR_VERSION_TAG=6a1327941c3e31cbd783b5c235201cdcbc69a689
 
